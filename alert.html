@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <script>
+    /* =================== PAGE SETTINGS ===================
+       zip       - the US ZIP code this page is for (or lat/lon instead)
+       homeName  - name of your website, shown at the top (optional)
+       homeUrl   - link back to your website (optional)
+       ===================================================== */
+    window.WX_SETTINGS = {
+      zip: "90210",
+      homeName: "",
+      homeUrl: ""
+    };
+  </script>
+  <title>Weather Alert</title>
+  <meta name="description" content="Full text and map of active National Weather Service alerts.">
+
+  <!-- Link previews (Facebook, Bluesky, iMessage, Slack...). Link-preview services need
+       absolute addresses: change the two URLs below to where this page lives on your site. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Weather Alert">
+  <meta property="og:description" content="Full text and map of the latest National Weather Service alert.">
+  <meta property="og:url" content="https://calimiller.github.io/lighthouse-wx/alert.html">
+  <meta property="og:image" content="https://calimiller.github.io/lighthouse-wx/assets/share/alert-card.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Weather alert map and details">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="assets/signage.css">
+  <style>
+    /* This is a normal scrolling web page (signage.css is only used for its icon animations) */
+    html, body { height: auto; overflow: auto; cursor: auto; background: #0a1120; }
+    body {
+      margin: 0; color: #e9eef6; font: 500 18px/1.55 var(--font-body);
+      background: radial-gradient(ellipse at 50% -10%, #1d2f52 0%, #0a1120 60%) no-repeat, #0a1120;
+      min-height: 100vh;
+    }
+    a { color: #8fd0ff; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px 40px; }
+
+    .site { display: flex; align-items: center; gap: 14px; padding: 14px 0 18px; }
+    .site img { height: 56px; width: auto; border-radius: 8px; }
+    .site .t { font: 700 30px/1.05 var(--font-display); color: #fff; }
+    .site .home { font-size: 15px; font-weight: 600; color: #9fb3cf; text-decoration: none; display: block; margin-top: 2px; }
+    .site .home:hover { color: #fff; }
+
+    .msg { padding: 40px 20px; text-align: center; color: #c9d6e8; font-size: 20px; }
+    .msg h2 { font: 700 30px/1.2 var(--font-display); color: #fff; margin: 0 0 8px; }
+
+    /* ---- the alert ---- */
+    .alert { background: #111b2e; border-radius: 22px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08); }
+    .band { display: flex; align-items: center; gap: 18px; padding: 20px 22px; color: #fff; }
+    .band .badge { flex: 0 0 auto; width: 88px; height: 88px; padding: 10px; border-radius: 50%; background: #0d1424; box-shadow: 0 0 0 4px rgba(255,255,255,.9); }
+    .band h1 { margin: 0; font: 700 34px/1.08 var(--font-display); }
+    .band .headline { margin-top: 6px; font: 700 21px/1.25 var(--font-display); opacity: .95; }
+    .warning   .band { background: linear-gradient(120deg, #e3122f, #a00a22); }
+    .watch     .band { background: linear-gradient(120deg, #ffb31f, #f37b00); color: #1c1100; }
+    .advisory  .band { background: linear-gradient(120deg, #ffe45c, #f1c000); color: #1c1600; }
+    .statement .band { background: linear-gradient(120deg, #3584ea, #1b4ea3); }
+    .emergency .band { background: linear-gradient(120deg, #d1008a, #6a0a95); }
+
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(255,255,255,.08); }
+    .facts > div { background: #111b2e; padding: 12px 22px; }
+    .facts .k { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #8ea3c0; }
+    .facts .v { font-size: 18px; font-weight: 600; color: #fff; }
+    .chip { display: inline-block; padding: 1px 10px; border-radius: 99px; font-size: 14px; font-weight: 700; margin-left: 6px; vertical-align: 1px; }
+    .chip.on { background: #1f9d55; color: #fff; }
+    .chip.soon { background: #e0a800; color: #1c1600; }
+    .chip.off { background: #5b6678; color: #fff; }
+
+    .notice { margin: 16px 22px 0; padding: 12px 16px; border-radius: 12px; background: #2a2010; border: 1px solid #a0781e; color: #ffe2a6; font-weight: 600; }
+    .notice a { color: #ffd27a; }
+
+    #map { height: 380px; margin: 18px 22px 6px; border-radius: 14px; background: #1a2232; }
+    .maplegend { margin: 0 22px; font-size: 14px; color: #9fb3cf; }
+    .maplegend span { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+    .leaflet-container { font-family: var(--font-body); }
+    .leaflet-tooltip.place { background: #fff; color: #0a1120; font-weight: 700; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+
+    .text { padding: 4px 22px 22px; }
+    .text h2 { font: 700 22px/1.2 var(--font-display); color: #fff; margin: 24px 0 8px; letter-spacing: .3px; }
+    .text p { margin: 0 0 12px; }
+    .text p.lead { font: 700 20px/1.3 var(--font-display); color: #fff; }
+    .text p.item { padding-left: 14px; border-left: 3px solid rgba(255,255,255,.18); }
+    .text p.item strong { color: #fff; }
+    .areas { color: #c9d6e8; }
+    .areas b { color: #fff; }
+
+    .src { margin: 0 22px 22px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.1); font-size: 14px; color: #8ea3c0; }
+
+    /* ---- list of active alerts ---- */
+    .list h2 { font: 700 24px/1.2 var(--font-display); color: #fff; margin: 34px 0 12px; }
+    .row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 10px; border-radius: 14px; background: #111b2e; color: #fff; text-decoration: none; border-left: 8px solid #3584ea; }
+    .row:hover { background: #17243c; }
+    .row .ic { flex: 0 0 auto; width: 52px; height: 52px; }
+    .row .n { font: 700 21px/1.15 var(--font-display); }
+    .row .w { font-size: 15px; color: #9fb3cf; }
+    .row.warning { border-left-color: #e3122f; } .row.watch { border-left-color: #ff9f1a; }
+    .row.advisory { border-left-color: #f5c400; } .row.emergency { border-left-color: #d1008a; }
+
+    footer { margin-top: 30px; font-size: 14px; color: #7f93ae; text-align: center; }
+
+    @media (max-width: 600px) {
+      body { font-size: 17px; }
+      .site img { height: 44px; } .site .t { font-size: 25px; }
+      .band { padding: 16px; gap: 14px; } .band .badge { width: 64px; height: 64px; padding: 7px; box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+      .band h1 { font-size: 27px; } .band .headline { font-size: 18px; }
+      .facts { grid-template-columns: 1fr; } .facts > div { padding: 10px 16px; }
+      #map { height: 300px; margin: 14px 12px 6px; } .maplegend, .src { margin-left: 16px; margin-right: 16px; }
+      .text { padding: 4px 16px 18px; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site">
+    <img src="assets/logo.png" alt="">
+    <div>
+      <div class="t">Weather Alerts</div>
+      <a class="home" id="home" href="#" hidden></a>
+    </div>
+  </header>
+
+  <main id="main"><div class="msg">Loading alert…</div></main>
+  <section class="list" id="others"></section>
+
+  <div id="note" style="text-align:center;margin-top:16px;font-size:15px"></div>
+  <footer>
+    Alert information comes from the <a href="https://www.weather.gov/">National Weather Service</a>.
+    This page shows it for convenience; for official alerts, see <a id="nwsLink" href="https://alerts.weather.gov/">weather.gov</a>.
+    <br>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>.
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="assets/signage.js"></script>
+<script src="assets/icons.js"></script>
+<script>
+(function () {
+  "use strict";
+  var S = Signage, C = S.CONFIG, W = window.WX_SETTINGS || {};
+  function $(id) { return document.getElementById(id); }
+  var esc = S.esc;
+  var COLORS = { warning: "#ff3550", watch: "#ff9f1a", advisory: "#f5c400", statement: "#4a9bff", emergency: "#e0119a" };
+
+  // ?id= accepts the NWS alert id ("urn:oid:...") or a full api.weather.gov alert link
+  var alertId = String(S.params.id || "").replace(/^.*\/alerts\//, "").replace(/[?#].*$/, "");
+  if (!/^[A-Za-z0-9:._-]{8,200}$/.test(alertId)) alertId = "";
+
+  if (W.homeUrl) { var h = $("home"); h.href = W.homeUrl; h.textContent = "← " + (W.homeName || W.homeUrl.replace(/^https?:\/\//, "")); h.hidden = false; }
+
+  // ---------- helpers ----------
+  function level(ev) {
+    if (/emergency/i.test(ev)) return "emergency";
+    if (/warning/i.test(ev)) return "warning";
+    if (/watch/i.test(ev)) return "watch";
+    if (/advisory/i.test(ev)) return "advisory";
+    return "statement";
+  }
+  function eventName(p) {
+    var ev = p.event || "Weather Alert", par = p.parameters || {};
+    var tag = par.tornadoDamageThreat || par.flashFloodDamageThreat;
+    if (tag && /catastrophic/i.test(tag[0])) ev = ev.replace("Warning", "Emergency");
+    return ev;
+  }
+  var SMALL = /^(a|an|and|as|at|but|by|for|from|in|into|of|on|or|over|the|to|through|until|with)$/;
+  // "...THREAT FOR SNOW SQUALLS THURSDAY..." -> "Threat for Snow Squalls Thursday"
+  function titleCase(s) {
+    s = String(s || "").replace(/^[.\s]+|[.\s]+$/g, "");
+    if (s !== s.toUpperCase()) return s;  // already mixed case
+    return s.toLowerCase().split(/(\s+)/).map(function (w, i) {
+      if (/^\s+$/.test(w) || (i > 0 && SMALL.test(w))) return w;
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    }).join("").replace(/\b(Est|Edt|Cst|Cdt|Mst|Mdt|Pst|Pdt|Akst|Akdt|Hst|Nws|Us|Am|Pm)\b/g, function (m) { return m.toUpperCase(); });
+  }
+  function headlineOf(p) {
+    var par = p.parameters || {};
+    return par.NWSheadline && par.NWSheadline[0] ? titleCase(par.NWSheadline[0]) : "";
+  }
+  var fmt = null;
+  function when(d) {
+    if (!d) return "";
+    d = new Date(d);
+    try {
+      if (!fmt || fmt.tz !== C.timeZone) {
+        fmt = new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone || undefined, weekday: "short", month: "short", day: "numeric",
+          hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+        fmt.tz = C.timeZone;
+      }
+      var o = {}; fmt.formatToParts(d).forEach(function (x) { o[x.type] = x.value; });
+      return o.weekday + ", " + o.month + " " + o.day + " at " + o.hour + ":" + o.minute + " " + o.dayPeriod + " " + o.timeZoneName;
+    } catch (e) { return d.toLocaleString(); }
+  }
+  function status(p) {
+    var t = S.now().getTime(), end = new Date(p.ends || p.expires).getTime(), on = new Date(p.onset || p.effective).getTime();
+    if (p.messageType === "Cancel") return ["off", "Cancelled"];
+    if (end && t > end) return ["off", "Expired"];
+    if (on && on > t) return ["soon", "Upcoming"];
+    return ["on", "In effect"];
+  }
+
+  // NWS text is hard-wrapped at about 69 characters. Re-flow it into paragraphs,
+  // turning "* WHAT...Snow" into a labelled item and "...HEADLINE..." into a lead line.
+  var LABELS = { "WHAT": "What", "WHERE": "Where", "WHEN": "When", "IMPACTS": "Impacts", "IMPACT": "Impact", "HAZARD": "Hazard",
+    "SOURCE": "Source", "ADDITIONAL DETAILS": "Additional details", "LOCATIONS IMPACTED INCLUDE": "Locations impacted include" };
+  function flow(text) {
+    if (!text) return "";
+    return String(text).replace(/\r/g, "").split(/\n\s*\n/).map(function (para) {
+      var lines = para.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+      if (!lines.length) return "";
+      var joined = lines.join(" ");
+      var m = /^\*\s*([A-Z][A-Z /]+?)\.\.\.\s*(.*)$/.exec(joined);
+      if (m) return '<p class="item"><strong>' + esc(LABELS[m[1]] || titleCase(m[1])) + ":</strong> " + esc(m[2]) + "</p>";
+      if (/^\.\.\..*\.\.\.$/.test(joined)) return '<p class="lead">' + esc(titleCase(joined)) + "</p>";
+      if (/^[A-Z /]+\.\.\.$/.test(joined)) return "<h2>" + esc(titleCase(joined.replace(/\.+$/, ""))) + "</h2>";
+      if (lines.every(function (l) { return /^[-*•]\s/.test(l); })) {
+        return lines.map(function (l) { return '<p class="item">' + esc(l.replace(/^[-*•]\s*/, "")) + "</p>"; }).join("");
+      }
+      return "<p>" + esc(joined) + "</p>";
+    }).join("");
+  }
+
+  function myCodes() { return C.alertZones || []; }
+  function zoneCode(url) { return String(url).replace(/\/+$/, "").split("/").pop(); }
+  function placeName() { return C.locationName || ""; }
+
+  // ---------- one alert ----------
+  var current = null, mapBuilt = false;
+  function renderAlert(f) {
+    var p = f.properties, lv = level(eventName(p)), st = status(p), head = headlineOf(p);
+    current = f;
+    document.title = eventName(p) + (head ? ": " + head : "");
+    var areas = (p.areaDesc || "").split(/;\s*/).filter(Boolean);
+    var mine = {}; myCodes().forEach(function (c) { mine[c] = 1; });
+    var ugc = (p.geocode && p.geocode.UGC) || [];
+    var hitsMine = ugc.some(function (c) { return mine[c]; });
+    var placeTxt = placeName() ? esc(placeName().replace(/,.*$/, "")) : "";
+
+    var html = '<article class="alert ' + lv + '">' +
+      '<div class="band"><div class="badge">' + WxIcons.alert(eventName(p) + " " + head) + "</div><div>" +
+      "<h1>" + esc(eventName(p)) + "</h1>" + (head ? '<div class="headline">' + esc(head) + "</div>" : "") + "</div></div>" +
+      '<div class="facts">' +
+      '<div><div class="k">Status</div><div class="v">' + st[1] + ' <span class="chip ' + st[0] + '">' +
+        (st[0] === "off" ? "No longer active" : (hitsMine && placeTxt ? "Includes " + placeTxt : st[1])) + "</span></div></div>" +
+      '<div><div class="k">' + (st[0] === "soon" ? "Starts" : "Began") + '</div><div class="v">' + esc(when(p.onset || p.effective)) + "</div></div>" +
+      '<div><div class="k">Until</div><div class="v">' + esc(when(p.ends || p.expires)) + "</div></div>" +
+      '<div><div class="k">Issued</div><div class="v">' + esc(when(p.sent)) + "<br><span style=\"color:#9fb3cf;font-weight:500\">by " +
+        esc(p.senderName || "National Weather Service") + "</span></div></div>" +
+      "</div>" +
+      '<div id="notice"></div>' +
+      '<div id="map"></div><div class="maplegend"><span style="background:' + COLORS[lv] + '"></span>Area covered by this alert' +
+        (C.lat && placeTxt ? ' &nbsp; <span style="background:#fff;border-radius:50%"></span>' + placeTxt : "") + "</div>" +
+      '<div class="text">' +
+      (p.description ? "<h2>Details</h2>" + flow(p.description) : "") +
+      (p.instruction ? "<h2>What to do</h2>" + flow(p.instruction) : "") +
+      "<h2>Areas included</h2><p class=\"areas\" id=\"areas\">" + areas.map(function (a) {
+        return '<span data-area="' + esc(a.toLowerCase()) + '">' + esc(a) + "</span>";
+      }).join(", ") + "</p>" +
+      "</div>" +
+      '<div class="src">Source: ' + esc(p.senderName || "National Weather Service") + ". " +
+        esc(p.event || "") + (p.parameters && p.parameters.AWIPSidentifier ? " (" + esc(p.parameters.AWIPSidentifier[0]) + ")" : "") + ".</div>" +
+      "</article>";
+    $("main").innerHTML = html;
+    mapBuilt = false;
+    buildMap(f, lv);
+  }
+
+  function showMessage(title, body) {
+    $("main").innerHTML = '<div class="msg"><h2>' + esc(title) + "</h2>" + (body || "") + "</div>";
+  }
+
+  // bold your own county in the "Areas included" list (its name comes from the NWS zone)
+  function boldArea(name) {
+    var el = document.querySelector('#areas [data-area="' + String(name).toLowerCase().replace(/"/g, "") + '"]');
+    if (el) el.style.cssText = "color:#fff;font-weight:700";
+  }
+
+  // ---------- map ----------
+  function buildMap(f, lv) {
+    if (mapBuilt) return;
+    var el = $("map");
+    if (!el) return;
+    if (!window.L) { el.outerHTML = '<p class="maplegend">The map could not be loaded.</p>'; return; }
+    mapBuilt = true;
+    var map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false, zoomSnap: 0.25, attributionControl: false });
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 12 }).addTo(map);
+    map.setView([C.lat || 39.8, C.lon || -86.2], 7);
+    var color = COLORS[lv], group = L.featureGroup().addTo(map), mine = {};
+    myCodes().forEach(function (c) { mine[c] = 1; });
+    function style(code) {
+      return mine[code]
+        ? { color: "#ffffff", weight: 3, fillColor: color, fillOpacity: 0.55 }
+        : { color: color, weight: 1.2, fillColor: color, fillOpacity: 0.32 };
+    }
+    function fit() { if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [18, 18], animate: false }); }
+    function addPlace() {
+      if (!C.lat || !placeName()) return;
+      L.circleMarker([C.lat, C.lon], { radius: 7, color: "#0a1120", weight: 3, fillColor: "#fff", fillOpacity: 1 })
+        .bindTooltip(esc(placeName()), { permanent: true, direction: "right", offset: [8, 0], className: "place" }).addTo(map);
+    }
+    S.whenLocated(addPlace);
+
+    // storm-based alerts carry their own polygon; others list the zones they cover
+    if (f.geometry) {
+      L.geoJSON(f.geometry, { style: { color: color, weight: 2.5, fillColor: color, fillOpacity: 0.4 } }).addTo(group);
+      fit();
+      return;
+    }
+    var urls = (f.properties.affectedZones || []).slice(0, 150), i = 0, active = 0, done = 0;
+    if (!urls.length) { el.style.display = "none"; return; }
+    function next() {
+      while (active < 6 && i < urls.length) {
+        (function (url) {
+          active++;
+          S.getJSON(url.replace(/^http:/, "https:"), 2).then(function (z) {
+            if (z && z.geometry) {
+              var code = zoneCode(url);
+              if (mine[code] && z.properties && z.properties.name) boldArea(z.properties.name);
+              L.geoJSON(z.geometry, { style: style(code) })
+                .bindTooltip(esc((z.properties && z.properties.name) || code), { sticky: true }).addTo(group);
+            }
+          }).catch(function () {}).then(function () {
+            active--; done++;
+            if (done % 8 === 0 || done === urls.length) fit();
+            next();
+          });
+        })(urls[i++]);
+      }
+    }
+    next();
+  }
+
+  // ---------- other / all active alerts for this place ----------
+  function relevant(f) {
+    var p = f.properties, ugc = (p.geocode && p.geocode.UGC) || [];
+    if (p.status && p.status !== "Actual") return false;
+    if (p.messageType === "Cancel") return false;
+    if (new Date(p.ends || p.expires).getTime() <= S.now().getTime()) return false;
+    var z = myCodes();
+    for (var i = 0; i < z.length; i++) if (ugc.indexOf(z[i]) >= 0) return true;
+    return false;
+  }
+  function rowHTML(f) {
+    var p = f.properties, ev = eventName(p), lv = level(ev), head = headlineOf(p);
+    return '<a class="row ' + lv + '" href="alert.html?id=' + encodeURIComponent(p.id) + keepZip() + '">' +
+      '<div class="ic">' + WxIcons.alert(ev + " " + head) + "</div><div>" +
+      '<div class="n">' + esc(ev) + "</div>" +
+      '<div class="w">' + (head ? esc(head) + " · " : "") + "Until " + esc(when(p.ends || p.expires)) + "</div></div></a>";
+  }
+  function keepZip() { return S.params.zip ? "&zip=" + encodeURIComponent(S.params.zip) : ""; }
+
+  function loadActive() {
+    if (!C.alertArea) return Promise.resolve([]);
+    return S.getJSON("https://api.weather.gov/alerts/active?area=" + C.alertArea).then(function (d) {
+      return (d.features || []).filter(relevant);
+    });
+  }
+
+  function showActive(list) {
+    var others = list.filter(function (f) { return !current || f.properties.id !== current.properties.id; });
+    // a newer version of the alert being viewed?
+    if (current) {
+      var newer = list.filter(function (f) {
+        return (f.properties.references || []).some(function (r) { return r.identifier === current.properties.id; });
+      })[0];
+      if (newer && $("notice")) {
+        $("notice").innerHTML = '<div class="notice">The National Weather Service has issued an update to this alert. ' +
+          '<a href="alert.html?id=' + encodeURIComponent(newer.properties.id) + keepZip() + '">See the latest version →</a></div>';
+      }
+    }
+    var where = placeName() ? " for " + esc(placeName()) : "";
+    if (!current) {
+      // no alert chosen: the list is the page
+      if (!list.length) { showMessage("No active alerts" + (placeName() ? " for " + placeName() : ""), "<p>There are no watches, warnings, advisories or statements in effect right now.</p>"); }
+      else if (list.length === 1) { renderAlert(list[0]); return; }
+      else { $("main").innerHTML = '<section class="list"><h2 style="margin-top:6px">Active alerts' + where + "</h2>" + list.map(rowHTML).join("") + "</section>"; }
+      return;
+    }
+    $("others").innerHTML = others.length ? "<h2>Other active alerts" + where + "</h2>" + others.map(rowHTML).join("") : "";
+  }
+
+  function nwsLink() {
+    var z = myCodes(), zone = z.filter(function (c) { return c.charAt(2) === "Z"; })[0], county = z.filter(function (c) { return c.charAt(2) === "C"; })[0];
+    if (zone && county) $("nwsLink").href = "https://forecast.weather.gov/showsigwx.php?warnzone=" + zone + "&warncounty=" + county;
+  }
+
+  // ---------- start ----------
+  var located = false;
+  S.whenLocated(function () {
+    located = true;
+    nwsLink();
+    if (current) { var keep = current; renderAlert(keep); }   // redraw times in the local time zone, highlight your area
+    loadActive().then(showActive).catch(function (e) { console.warn("Active alerts failed", e); if (!alertId) showMessage("Alerts unavailable", "<p>Could not reach the National Weather Service. Please try again shortly.</p>"); });
+  });
+
+  if (alertId) {
+    S.getJSON("https://api.weather.gov/alerts/" + alertId, 2).then(function (d) {
+      var f = d && d.properties ? d : (d && d.features && d.features[0]);
+      if (!f) throw new Error("not found");
+      renderAlert(f);
+      if (located) loadActive().then(showActive).catch(function () {});
+    }).catch(function (e) {
+      console.warn("Alert fetch failed", e);
+      showMessage("This alert is no longer available", "<p>The National Weather Service no longer lists it. It has probably expired or been replaced. Current alerts are shown below.</p>");
+    });
+  } else if (!located) {
+    $("main").innerHTML = '<div class="msg">Loading alerts…</div>';
+  }
+})();
+</script>
+</body>
+</html>
