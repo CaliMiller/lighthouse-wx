@@ -61,7 +61,7 @@
     .msg h2 { font: 700 30px/1.2 var(--font-display); color: #fff; margin: 0 0 8px; }
 
     /* ---- the alert ---- */
-    .alert { background: #111b2e; border-radius: 22px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08); }
+    .alert { background: #111b2e; border-radius: 22px; overflow: hidden; overflow: clip; box-shadow: 0 18px 50px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08); }
     .band { display: flex; align-items: center; gap: 18px; padding: 20px 22px; color: #fff; }
     .band .badge { flex: 0 0 auto; width: 88px; height: 88px; padding: 10px; border-radius: 50%; background: #0d1424; box-shadow: 0 0 0 4px rgba(255,255,255,.9); }
     .band h1 { margin: 0; font: 700 34px/1.08 var(--font-display); }
@@ -117,6 +117,32 @@
 
     footer { margin-top: 30px; font-size: 14px; color: #7f93ae; text-align: center; }
 
+    /* Wide screens: text on the left, a larger map on the right that stays in view while you scroll */
+    @media (min-width: 1200px) {
+      .wrap { max-width: 1500px; padding: 0 32px 48px; }
+      .facts { grid-template-columns: repeat(4, 1fr); }
+      .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "text map"; align-items: start; }
+      .body .text { grid-area: text; padding-top: 8px; }
+      .body .mapcol { grid-area: map; position: sticky; top: 16px; padding-bottom: 12px; }
+      #map { height: calc(100vh - 90px); min-height: 440px; max-height: 760px; margin: 18px 22px 8px 4px; }
+      .mapcol .maplegend { margin-left: 4px; }
+      .list .row { max-width: none; }
+    }
+    @media (min-width: 1700px) {
+      body { font-size: 19px; }
+      .band h1 { font-size: 40px; } .band .headline { font-size: 24px; }
+    }
+    @media (min-width: 2100px) {
+      .wrap { max-width: 1900px; }
+      body { font-size: 21px; }
+      .site img { height: 66px; } .site .t { font-size: 36px; }
+      .band h1 { font-size: 46px; } .band .headline { font-size: 27px; }
+      .band .badge { width: 104px; height: 104px; }
+      .facts .k { font-size: 15px; } .facts .v { font-size: 21px; }
+      .text h2 { font-size: 26px; } .text p.lead { font-size: 23px; }
+      .row .n { font-size: 24px; } .row .w { font-size: 17px; }
+      #map { max-height: 900px; }
+    }
     @media (max-width: 600px) {
       body { font-size: 17px; }
       .site img { height: 44px; } .site .t { font-size: 25px; }
@@ -265,15 +291,16 @@
         esc(p.senderName || "National Weather Service") + "</span></div></div>" +
       "</div>" +
       '<div id="notice"></div>' +
+      '<div class="body"><div class="mapcol">' +
       '<div id="map"></div><div class="maplegend"><span style="background:' + COLORS[lv] + '"></span>Area covered by this alert' +
-        (C.lat && placeTxt ? ' &nbsp; <span style="background:#fff;border-radius:50%"></span>' + placeTxt : "") + "</div>" +
+        (C.lat && placeTxt ? ' &nbsp; <span style="background:#fff;border-radius:50%"></span>' + placeTxt : "") + "</div></div>" +
       '<div class="text">' +
       (p.description ? "<h2>Details</h2>" + flow(p.description) : "") +
       (p.instruction ? "<h2>What to do</h2>" + flow(p.instruction) : "") +
       "<h2>Areas included</h2><p class=\"areas\" id=\"areas\">" + areas.map(function (a) {
         return '<span data-area="' + esc(a.toLowerCase()) + '">' + esc(a) + "</span>";
       }).join(", ") + "</p>" +
-      "</div>" +
+      "</div></div>" +
       '<div class="src">Source: ' + esc(p.senderName || "National Weather Service") + ". " +
         esc(p.event || "") + (p.parameters && p.parameters.AWIPSidentifier ? " (" + esc(p.parameters.AWIPSidentifier[0]) + ")" : "") + ".</div>" +
       "</article>";
