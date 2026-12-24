@@ -69,6 +69,7 @@
     .hero.acard { height: 620px; grid-template-columns: 420px 1fr; grid-column-gap: 56px; padding: 0 60px; margin-top: 90px; }
     .hero .badge { width: 400px; height: 400px; padding: 48px; }
     .hero .name { font-size: 150px; line-height: 160px; height: 160px; }
+    .hero .name.long { white-space: normal; font-size: 128px; line-height: 136px; height: 272px; }
     .hero .when { font-size: 116px; line-height: 128px; height: 256px; margin-top: 20px; white-space: normal; }
 
     .pager { position: absolute; left: 0; top: 852px; width: 1920px; text-align: center; }
@@ -121,6 +122,40 @@
     return "statement";
   }
   var RANK = { emergency: 0, warning: 1, watch: 2, advisory: 3, statement: 4 };
+  var SPS = "Special Weather Statement";
+
+  var SMALL = /^(a|an|and|as|at|but|by|for|from|in|into|of|on|or|over|the|to|through|until|with)$/;
+  function titleCase(s) {
+    s = String(s || "").replace(/^[.\s]+|[.\s]+$/g, "");
+    if (s !== s.toUpperCase()) return s;
+    return s.toLowerCase().split(/(\s+)/).map(function (w, i) {
+      if (/^\s+$/.test(w) || (i > 0 && SMALL.test(w))) return w;
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    }).join("").replace(/\b(Est|Edt|Cst|Cdt|Mst|Mdt|Pst|Pdt|Am|Pm|Nws)\b/g, function (m) { return m.toUpperCase(); });
+  }
+  // A statement's headline makes a better sign title than "Special Weather Statement":
+  // "STRONG THUNDERSTORM WILL IMPACT PORTIONS OF SHELBY COUNTY THROUGH 430 PM" -> "Strong Thunderstorm"
+  function statementTitle(headline) {
+    var h = titleCase(headline);
+    if (!h) return SPS;
+    h = h.replace(/\s+(will|is|are|may|could)\s+(impact|affect|move|moving|continue|develop|be possible).*$/i, "")
+         .replace(/\s+(until|through|from|for)\s+\d.*$/i, "");
+    if (h.length > 44) h = h.slice(0, 44).replace(/\s+\S*$/, "") + "…";
+    return h;
+  }
+  function topicMatch(text) {
+    text = String(text || "").toLowerCase();
+    return C.statementTopics.some(function (t) {
+      return new RegExp("\\b" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b").test(text);
+    });
+  }
+  function statementWanted(f) {
+    var mode = C.showStatements || "important", p = f.properties, par = p.parameters || {};
+    if (mode === "none") return false;
+    if (mode === "all") return true;
+    if (f.geometry) return true;   // storm-based statements are short-fused and local
+    return topicMatch((par.NWSheadline || []).join(" ") + " " + (p.description || ""));
+  }
 
   function simplify(f) {
     var p = f.properties;
@@ -130,8 +165,11 @@
     // Tornado/flash flood "emergency" is flagged inside a warning
     var tag = params.tornadoDamageThreat || params.flashFloodDamageThreat;
     if (tag && /catastrophic/i.test(tag[0])) ev = ev.replace("Warning", "Emergency");
+    var isSPS = ev === SPS;
     return {
       id: p.id, event: ev, level: level(ev), headline: headline,
+      name: isSPS ? statementTitle(headline) : ev,
+      iconHint: isSPS ? ev + " " + headline + " " + (p.description || "").slice(0, 300) : ev,
       onset: p.onset || p.effective, end: p.ends || p.expires, sender: p.senderName || "National Weather Service"
     };
   }
@@ -141,6 +179,7 @@
     if (p.status && p.status !== "Actual") return false;
     if (p.messageType === "Cancel") return false;
     if (C.excludeEvents.indexOf(p.event) >= 0) return false;
+    if (p.event === SPS && !statementWanted(f)) return false;
     // match the county, forecast zone or fire-weather zone that covers this location
     var ugc = g.UGC || [];
     for (var i = 0; i < C.alertZones.length; i++) if (ugc.indexOf(C.alertZones[i]) >= 0) return true;
@@ -151,8 +190,9 @@
     var t = S.now().getTime(), byEvent = {};
     list.forEach(function (a) {
       if (new Date(a.end).getTime() <= t) return;
-      var prev = byEvent[a.event];
-      if (!prev || new Date(a.end) > new Date(prev.end)) byEvent[a.event] = a;
+      var key = a.event === SPS ? a.name : a.event;   // separate statements stay separate
+      var prev = byEvent[key];
+      if (!prev || new Date(a.end) > new Date(prev.end)) byEvent[key] = a;
     });
     var out = Object.keys(byEvent).map(function (k) { return byEvent[k]; });
     out.sort(function (a, b) {
@@ -172,8 +212,8 @@
     var cls = "acard " + a.level + (/tornado/i.test(a.event) ? " tornado" : "") + (hero ? " hero" : "") + (big ? " big" : "");
     var anim = hero ? "enter-pop" : "enter-right";
     var h = '<div class="' + cls + " " + anim + '" style="--d:' + (0.3 + i * 0.15).toFixed(2) + 's">' +
-      '<div class="badge">' + WxIcons.alert(a.event) + "</div>" +
-      '<div class="text"><div class="name" data-fit="64">' + S.esc(a.event) + "</div>" +
+      '<div class="badge">' + WxIcons.alert(a.iconHint || a.event) + "</div>" +
+      '<div class="text"><div class="name' + (hero && (a.name || a.event).length > 24 ? " long" : "") + '" data-fit="64">' + S.esc(a.name || a.event) + "</div>" +
       '<div class="when" data-fit="60">' + S.esc(whenText(a, hero)) + "</div>";
     return h + "</div></div>";
   }
