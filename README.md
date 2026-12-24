@@ -10,6 +10,8 @@ Four full-screen weather pages for digital signage. They're designed for a 1920�
 | `alerts.html`   | Active NWS watches, warnings and advisories for the county |
 | `radar.html`    | Animated regional radar from radar.weather.gov, under the same header and clock |
 
+Plus **`alert.html`**, a page for your website rather than the sign: the full text of an NWS alert with a map of the counties it covers, made to be linked from social media posts (see [Alert page](#alert-page)).
+
 Features:
 - Large text for drive-by reading, and a live clock with seconds
 - Animated weather icons and entrance animations
@@ -68,6 +70,23 @@ If the location can't be found (a mistyped ZIP, say), the message at the bottom-
 
 **Coverage:** the NWS covers the US and its territories. The ZIP lookup covers US ZIP codes.
 
+## Alert page
+
+`alert.html` is a regular web page, designed for phones as well as computers, that shows one NWS alert in full:
+- the alert's name, headline, status and times (shown in the location's time zone)
+- an interactive map of the counties or storm polygon it covers, with your county outlined
+- the complete text, and any instructions, re-flowed from the NWS's fixed-width format
+- other alerts in effect for your area, and a notice when the NWS has issued a newer version of the alert
+
+Link to an alert with `alert.html?id=<NWS alert id>`, for example `alert.html?id=urn:oid:2.49.0.1.840.0.…`. Without an `id`, it lists every active alert for the ZIP code. If an alert has expired, the page says so and shows what is active instead.
+
+**Social media:**
+- [Fast Dissem](https://github.com/CaliMiller/FastDissem) can link each Bluesky post to the page. In Fast Dissem's NWS settings, set **Link URL** to `https://yoursite/weather/alert.html?id={id}`.
+- When someone shares the page link themselves, Facebook, Bluesky, iMessage and others show a preview made from the `og:` tags at the top of the file. Change their two URLs to where the page lives on your site.
+- The preview picture is `assets/share/alert-card.jpg` (1200×630). Replace it with one carrying your own logo.
+
+Set `homeName` and `homeUrl` in `WX_SETTINGS` to show a link back to your website. The map uses © OpenStreetMap / © CARTO map tiles, which are free for low-traffic, non-commercial sites.
+
 ## Radar page
 
 `radar.html` shows the live animated radar from [radar.weather.gov](https://radar.weather.gov) in a frame, with the same header and clock as the other pages. The radar site's own title bar is hidden under the page header.
@@ -88,6 +107,7 @@ The page reloads the radar every 20 minutes, cross-fading to the new copy so the
 - **Logo:** replace `assets/logo.png`. It's shown 146 px tall in the header; any width works.
 - **Settings** are in the `CONFIG` block at the top of `assets/signage.js`:
   - which alert types to hide (`excludeEvents`)
+  - which Special Weather Statements to show (`showStatements`, `statementTopics`). With the default, `"important"`, a statement appears on the sign when the NWS drew a storm polygon for it or its text mentions a hazard in `statementTopics` (snow squalls, thunderstorms, hail, strong or gusty winds, dense fog, ice, flooding and so on). On the sign, a statement's title is its headline, such as "Threat for Snow Squalls Thursday". Set `"all"` to show every statement or `"none"` to hide them all
   - refresh rates
   - how long each set of alerts shows (`alertPageSeconds`)
   - background options
