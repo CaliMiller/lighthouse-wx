@@ -24,7 +24,15 @@
     alertZones: [],                   // NWS county / forecast / fire-weather zone codes
     timeZone: "",                     // e.g. "America/Indiana/Indianapolis"
     // Alerts we do not show on the board
-    excludeEvents: ["Special Weather Statement", "Hydrologic Outlook"],
+    excludeEvents: ["Hydrologic Outlook"],
+    // Special Weather Statements: "important" shows only the ones about a real hazard
+    // (a storm the NWS drew a polygon for, or text mentioning one of statementTopics);
+    // "all" shows every statement; "none" hides them.
+    showStatements: "important",
+    statementTopics: ["snow squall", "squall", "thunderstorm", "hail", "funnel", "tornado", "damaging wind",
+      "strong wind", "high wind", "gust", "gusty", "dense fog", "visibility", "black ice", "icy", "ice",
+      "freezing rain", "freezing drizzle", "flood", "flooding", "whiteout", "blowing snow", "wind chill",
+      "heat index", "smoke", "dust"],
     refreshObsMs: 5 * 60 * 1000,
     refreshForecastMs: 30 * 60 * 1000,
     refreshAlertsMs: 60 * 1000,
