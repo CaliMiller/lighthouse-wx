@@ -9,11 +9,15 @@
        zip       - the US ZIP code this page is for (or lat/lon instead)
        homeName  - name of your website, shown at the top (optional)
        homeUrl   - link back to your website (optional)
+       cartoKey  - optional CARTO Basemaps key for CARTO's dark map
+                   (free at carto.com/basemaps/apikey). Without one, the map
+                   uses OpenStreetMap's own tiles, darkened to match the page.
        ===================================================== */
     window.WX_SETTINGS = {
       zip: "90210",
       homeName: "",
-      homeUrl: ""
+      homeUrl: "",
+      cartoKey: ""
     };
   </script>
   <title>Weather Alert</title>
@@ -84,6 +88,10 @@
     .maplegend { margin: 0 22px; font-size: 14px; color: #9fb3cf; }
     .maplegend span { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
     .leaflet-container { font-family: var(--font-body); }
+    /* OpenStreetMap's tiles are light: darken them to suit the page */
+    .osm-dark { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%) saturate(55%); }
+    .leaflet-control-attribution { font-size: 11px; background: rgba(10,17,32,.75) !important; color: #9fb3cf; }
+    .leaflet-control-attribution a { color: #8fd0ff; }
     .leaflet-tooltip.place { background: #fff; color: #0a1120; font-weight: 700; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 
     .text { padding: 4px 22px 22px; }
@@ -137,7 +145,7 @@
   <footer>
     Alert information comes from the <a href="https://www.weather.gov/">National Weather Service</a>.
     This page shows it for convenience; for official alerts, see <a id="nwsLink" href="https://alerts.weather.gov/">weather.gov</a>.
-    <br>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>.
+    <br>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
   </footer>
 </div>
 
@@ -291,8 +299,18 @@
     if (!el) return;
     if (!window.L) { el.outerHTML = '<p class="maplegend">The map could not be loaded.</p>'; return; }
     mapBuilt = true;
-    var map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false, zoomSnap: 0.25, attributionControl: false });
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 12 }).addTo(map);
+    var map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false, zoomSnap: 0.25 });
+    map.attributionControl.setPrefix(false);
+    var osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+    if (W.cartoKey) {
+      // CARTO's dark map (needs a free key)
+      L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=" + encodeURIComponent(W.cartoKey),
+        { maxZoom: 12, attribution: osm + ', &copy; <a href="https://carto.com/attributions">CARTO</a>' }).addTo(map);
+    } else {
+      // OpenStreetMap's own tiles: free, no key, darkened with CSS
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { maxZoom: 12, className: "osm-dark", attribution: osm }).addTo(map);
+    }
     map.setView([C.lat || 39.8, C.lon || -86.2], 7);
     var color = COLORS[lv], group = L.featureGroup().addTo(map), mine = {};
     myCodes().forEach(function (c) { mine[c] = 1; });

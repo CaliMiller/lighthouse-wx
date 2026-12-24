@@ -85,7 +85,7 @@ Link to an alert with `alert.html?id=<NWS alert id>`, for example `alert.html?id
 - When someone shares the page link themselves, Facebook, Bluesky, iMessage and others show a preview made from the `og:` tags at the top of the file. Change their two URLs to where the page lives on your site.
 - The preview picture is `assets/share/alert-card.jpg` (1200×630). Replace it with one carrying your own logo.
 
-Set `homeName` and `homeUrl` in `WX_SETTINGS` to show a link back to your website. The map uses © OpenStreetMap / © CARTO map tiles, which are free for low-traffic, non-commercial sites.
+Set `homeName` and `homeUrl` in `WX_SETTINGS` to show a link back to your website. The map uses OpenStreetMap's own tiles, darkened to match the page. They need no key; OpenStreetMap asks only that sites keep the attribution and stay low-traffic. For CARTO's dark map instead, get a free key at carto.com/basemaps/apikey and set `cartoKey` in `WX_SETTINGS`.
 
 ## Radar page
 
